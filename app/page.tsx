@@ -1,12 +1,32 @@
-export default function Home() {
-  return (
-    <div className="space-y-6">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-        <h3 className="text-lg font-semibold text-gray-800 mb-2">Welcome to MeterMate</h3>
-        <p className="text-gray-600">
-          Your dashboard layout is successfully configured. You can start building out the billing overview widgets here.
-        </p>
-      </div>
-    </div>
-  );
+import { createClient } from '@/utils/supabase/server'
+import { redirect } from 'next/navigation'
+import AdminDashboard from '@/components/AdminDashboard'
+import UserDashboard from '@/components/UserDashboard'
+
+export default async function Home() {
+  const supabase = await createClient()
+
+  // 1. Check if someone is logged in
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+
+  // If there's no user, or their session expired, kick them to login
+  if (authError || !user) {
+    redirect('/login')
+  }
+
+  // 2. Fetch their specific profile to find their role
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  // 3. THE TRAFFIC COP LOGIC
+  // If they are an Admin, serve them the Admin component
+  if (profile?.role === 'Admin') {
+    return <AdminDashboard profile={profile} />
+  }
+
+  // Otherwise, serve them the standard User component
+  return <UserDashboard profile={profile} />
 }
